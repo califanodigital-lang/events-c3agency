@@ -1,5 +1,20 @@
 (function(){
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  // Keep search and social excerpts readable without changing the visible bio.
+  const metaDescription=(name,text)=>{
+    const clean=value=>String(value??'').replace(/\s+/gu,' ').trim();
+    const label=clean(name), body=clean(text), max=175;
+    if(!body)return label;
+    const prefix=label?`${label}: `:'';
+    if(prefix.length+body.length<=max)return `${prefix}${body}`;
+    const room=max-prefix.length;
+    const matched=[...body.matchAll(/[.!?…]+(?:[»”’\u0022']+)?(?=\s|$)/gu)];
+    const end=matched.map(match=>match.index+match[0].length).filter(pos=>pos>=Math.min(65,room*.55)&&pos<=room).at(-1);
+    if(end)return `${prefix}${body.slice(0,end)}`;
+    if(room<=1)return `${label}`;
+    const clipped=body.slice(0,room-1).replace(/\s+\S*$/u,'').replace(/[\s,;:–-]+$/u,'');
+    return clipped&&clipped.length<=room-1?`${prefix}${clipped}…`:label;
+  };
   const lines=value=>String(value||'').split('\n').map(item=>item.trim()).filter(Boolean);
   const services=[
     {slug:'creator-ospiti-fiere-convention',key:'booking',label:'Creator e ospiti',title:'Creator e ospiti per fiere del fumetto e convention',lead:'Un cast costruito intorno al tuo pubblico: creator, divulgatori, cosplayer, musicisti e presentatori per fiere del fumetto, festival nerd e convention in tutta Italia.',text:'Partiamo dal tema della manifestazione, dalle date e dal pubblico che vuoi coinvolgere. Selezioniamo i profili disponibili e proponiamo attività coerenti con il programma: panel, meet & greet, conduzione, workshop e performance.\nIl booking viene definito insieme all’organizzazione. Durata, disponibilità, cachet ed esigenze tecniche dipendono dai creator e dalle attività richieste; viaggio e pernottamento vengono concordati nella proposta.',items:'Selezione dei creator in base a tema, pubblico e territorio\nVerifica delle disponibilità nelle date della manifestazione\nProposta di attività e coordinamento del palinsesto\nDefinizione di viaggio, pernottamento e necessità tecniche',question:'Come richiedere disponibilità e preventivo?',answer:'Indica nome e città dell’evento, date, pubblico atteso, attività di interesse e budget indicativo. Il modulo di contatto ci permette di costruire una proposta coerente e verificare i creator disponibili.',pattern:'.'},
@@ -172,5 +187,5 @@
       return [area,{...group,creators:entries,subtitle:regions.join(' · ')}];
     }));
   };
-  window.C3_SEO={escape,resolveSiteContent,homeService,activityDescription,publicImage,relatedPanelsMarkup,services,resolveService,referencesMarkup,territories,creatorUrl:slug=>route('creator',slug),panelUrl:slug=>route('panel',slug),creatorMarkup,panelMarkup,serviceMarkup};
+  window.C3_SEO={escape,metaDescription,resolveSiteContent,homeService,activityDescription,publicImage,relatedPanelsMarkup,services,resolveService,referencesMarkup,territories,creatorUrl:slug=>route('creator',slug),panelUrl:slug=>route('panel',slug),creatorMarkup,panelMarkup,serviceMarkup};
 })();
