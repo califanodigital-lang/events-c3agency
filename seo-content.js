@@ -1,10 +1,18 @@
 (function(){
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  // Editorial excerpts are only used while their supporting facts remain in the public bio.
+  const metaEditorial = new Map([
+    ['Fabio Ingrosso', [['Pokémon','Inazuma Eleven GO','performance dal vivo'], 'Fabio Ingrosso, voce di sigle di Pokémon e Inazuma Eleven GO. Performance dal vivo per fiere del fumetto, festival e convention.']],
+    ['Giovada', [['cosplayer','armature','giudice','relatore'], 'Giovada, cosplayer siciliano specializzato in armature e props. Ospite, giudice e relatore per fiere, eventi e convention.']],
+    ['Cartoon Rock Experience', [['Team Rocker','Fabio Ingrosso','sigle dei cartoni animati'], 'Le sigle dei cartoni animati dal vivo con i Team Rocker e Fabio Ingrosso, voce originale di celebri sigle TV. Uno show per fiere e convention.']]
+  ]);
   // Keep search and social excerpts readable without changing the visible bio.
   const metaDescription=(name,text)=>{
     const clean=value=>String(value??'').replace(/\s+/gu,' ').trim();
     const label=clean(name), body=clean(text), max=175;
     if(!body)return label;
+    const editorial=metaEditorial.get(label);
+    if(editorial&&editorial[0].every(term=>body.toLocaleLowerCase('it').includes(term.toLocaleLowerCase('it'))))return editorial[1];
     const prefix=label?`${label}: `:'';
     if(prefix.length+body.length<=max)return `${prefix}${body}`;
     const room=max-prefix.length;
