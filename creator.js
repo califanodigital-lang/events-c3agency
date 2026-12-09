@@ -75,7 +75,7 @@ if (!creator) {
   root.innerHTML = `<section class="profile-error"><p class="eyebrow">Profilo non trovato</p><h1>Questo creator non è disponibile.</h1><a class="button" href="index.html#creator">Torna al roster</a></section>`;
 } else {
   document.title = `${creator.name}: creator per fiere e convention | C3 Agency`;
-  const seoDescription = `${creator.name}, creator C3 Agency per fiere, festival ed eventi: ${creator.description}`.slice(0, 300);
+  const seoDescription = window.C3_SEO.metaDescription?.(creator.name,creator.description) || document.querySelector('meta[name="description"]')?.content || creator.name;
   const canonicalUrl = new URL(window.C3_SEO.creatorUrl(creator.slug),'https://events.c3agency.it/').href;
   const absoluteImage = window.C3_SEO.publicImage(creator.image,'creator',creator.slug);
   document.querySelector('meta[name="description"]').content = seoDescription;
@@ -83,6 +83,7 @@ if (!creator) {
   const setMeta=(selector,value,attribute='content')=>{const node=document.querySelector(selector);if(node)node.setAttribute(attribute,value)};
   setMeta('meta[property="og:title"]',`${creator.name}: creator per fiere ed eventi | C3 Agency`);
   setMeta('meta[property="og:description"]',seoDescription);
+  setMeta('meta[name="twitter:description"]',seoDescription);
   setMeta('meta[property="og:url"]',canonicalUrl);
   let ogImage=document.querySelector('meta[property="og:image"]');
   if(!ogImage){ogImage=document.createElement('meta');ogImage.setAttribute('property','og:image');document.head.append(ogImage)}

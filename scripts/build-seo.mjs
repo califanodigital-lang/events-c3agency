@@ -74,13 +74,13 @@ for(const person of Object.values(creators)){
   const entity={'@context':'https://schema.org','@type':'ProfilePage',url,mainEntity:{'@type':['never-20','team-rocker','ede-e-davide'].includes(person.slug)?'Organization':'Person',name:person.name,description:person.description,url,image,sameAs:(person.socials||[]).map(item=>Array.isArray(item)?item[1]:item.url).filter(item=>/^https?:\/\//i.test(item||''))}};
   let html=makePage(creatorTemplate,'profile',seo.creatorMarkup(person,panels),`data-creator-slug="${e(person.slug)}"`);
   html=html.replace('<script src="creator.js',()=>`<script>window.C3_PRERENDERED_CREATOR=${serial(person)};window.C3_PRERENDERED_PANELS=${serial(panels.filter(panel=>(panel.participants||[]).includes(person.slug)))};</script><script src="creator.js`);
-  html=metadata(html,`${person.name}: creator per fiere e convention | C3 Agency`,`${person.name}: ${person.description}`.slice(0,300),url,entity,image);
+  html=metadata(html,`${person.name}: creator per fiere e convention | C3 Agency`,seo.metaDescription(person.name,person.description),url,entity,image);
   await emit(`creator/${person.slug}/index.html`,html);
 }
 for(const panel of panels){
   const url=origin+seo.panelUrl(panel.slug),entity={'@context':'https://schema.org','@type':'Service',name:panel.title,description:panel.description,url,provider:{'@type':'Organization',name:'C3 Agency SRL',url:origin}};
   let html=makePage(panelTemplate,'panel-detail',seo.panelMarkup(panel,creators),`data-panel-slug="${e(panel.slug)}"`);
-  html=metadata(html,`${panel.title}: panel per fiere e convention | C3 Agency`,`${panel.title}: ${panel.description}`.slice(0,300),url,entity,seo.publicImage(panel.image,'panel',panel.slug));
+  html=metadata(html,`${panel.title}: panel per fiere e convention | C3 Agency`,seo.metaDescription(panel.title,panel.description),url,entity,seo.publicImage(panel.image,'panel',panel.slug));
   await emit(`panel/${panel.slug}/index.html`,html);
 }
 for(const definition of seo.services){
