@@ -1,7 +1,8 @@
 (()=>{const id=new URLSearchParams(location.search).get('id');if(id&&!document.body.dataset.creatorSlug&&(window.C3_SEO_ROUTES?.creator||[]).includes(id))location.replace(new URL(window.C3_SEO.creatorUrl(id),document.baseURI).href)})();
 (window.C3_DATA_READY||Promise.resolve()).then(result=>{
 const slug = new URLSearchParams(location.search).get('id')||document.body.dataset.creatorSlug;
-const creator = window.C3_CREATORS[slug]||(result?.source!=='supabase'?window.C3_PRERENDERED_CREATOR:null);
+const baked = window.C3_PRERENDERED_CREATOR;
+const creator = (result?.source !== 'supabase' && baked?.slug === slug ? baked : window.C3_CREATORS[slug]);
 const root = document.querySelector('#profile');
 const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 const normalizeSocials=person=>(person.socials?.length?person.socials:(window.C3_CREATOR_SOCIALS?.[person.slug]||[])).map(item=>Array.isArray(item)?{label:item[0],url:item[1]}:item).filter(item=>item&&/^https?:\/\//i.test(item.url||''));
@@ -72,7 +73,7 @@ function groupedActivities(person){
 if (!creator) {
   document.title = 'Creator non trovato | C3 Agency';
   document.querySelector('meta[name="robots"]').content='noindex,follow';
-  root.innerHTML = `<section class="profile-error"><p class="eyebrow">Profilo non trovato</p><h1>Questo creator non è disponibile.</h1><a class="button" href="index.html#creator">Torna al roster</a></section>`;
+  root.innerHTML = `<section class="profile-error"><p class="eyebrow">Profilo non trovato</p><h1>Questo creator non è disponibile.</h1><a class="button" href="/#creator">Torna al roster</a></section>`;
 } else {
   document.title = `${creator.name}: creator per fiere e convention | C3 Agency`;
   const seoDescription = window.C3_SEO.metaDescription?.(creator.name,creator.description) || document.querySelector('meta[name="description"]')?.content || creator.name;

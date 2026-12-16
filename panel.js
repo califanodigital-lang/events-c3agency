@@ -1,14 +1,19 @@
 (()=>{const id=new URLSearchParams(location.search).get('id');if(id&&!document.body.dataset.panelSlug&&(window.C3_SEO_ROUTES?.panel||[]).includes(id))location.replace(new URL(window.C3_SEO.panelUrl(id),document.baseURI).href)})();
 (async()=>{
+// A valid empty response is authoritative. On failure keep the generated page.
+const keepPublishedPanel = () => document.body.dataset.panelSlug &&
+  !new URLSearchParams(location.search).has('id') &&
+  document.querySelector('#panel-detail h1');
 try{
   const base='https://nmgqdqowtblfrdjmmziu.supabase.co/rest/v1',key='sb_publishable_xrn0-qUphljq3nlPGsq6pA_ssqphmYk',headers={apikey:key,Authorization:`Bearer ${key}`};
   const [creatorResponse,panelResponse]=await Promise.all([fetch(`${base}/creators?select=slug,sort_order,data&order=sort_order`,{headers}),fetch(`${base}/shared_panels?select=slug,sort_order,data&order=sort_order`,{headers})]);
+  if ((!panelResponse.ok || !creatorResponse.ok) && keepPublishedPanel()) return;
   if(creatorResponse.ok){const rows=await creatorResponse.json();if(rows.length)window.C3_CREATORS=rows.reduce((map,row)=>(map[row.slug]={...row.data,slug:row.slug},map),{})}
-  if(panelResponse.ok){const rows=await panelResponse.json();if(Array.isArray(rows))window.C3_PANELS=rows.map(row=>({...row.data,slug:row.slug}))}
-}catch(error){console.warn('Scheda online non disponibile; uso i dati inclusi nel sito.',error)}
+  if(panelResponse.ok){const rows=await panelResponse.json();if(!Array.isArray(rows) && keepPublishedPanel()) return; if(Array.isArray(rows))window.C3_PANELS=rows.map(row=>({...row.data,slug:row.slug}))}
+}catch(error){if(keepPublishedPanel()) return; console.warn('Scheda online non disponibile; uso i dati inclusi nel sito.',error)}
 const root=document.querySelector('#panel-detail'),slug=new URLSearchParams(location.search).get('id')||document.body.dataset.panelSlug,panel=window.C3_PANELS.find(item=>item.slug===slug);
 const esc=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-if(!panel){root.innerHTML='<div class="empty-panel"><h1>Panel non trovato</h1><p>Questa proposta non è disponibile.</p><a class="button" href="index.html#panel-condivisi">Torna ai panel</a></div>'}else{
+if(!panel){root.innerHTML='<div class="empty-panel"><h1>Panel non trovato</h1><p>Questa proposta non è disponibile.</p><a class="button" href="/#panel-condivisi">Torna ai panel</a></div>'}else{
   document.title=`${panel.title}: panel per fiere ed eventi | C3 Agency`;
   const canonicalUrl=new URL(window.C3_SEO.panelUrl(panel.slug),'https://events.c3agency.it/').href;
   const description=window.C3_SEO.metaDescription?.(panel.title,panel.description)||document.querySelector('meta[name="description"]')?.content||panel.title;
