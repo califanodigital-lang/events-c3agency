@@ -118,8 +118,29 @@ home=home.replace(/(<script\b[^>]*type="application\/ld\+json"[^>]*>)([\s\S]*?)(
 });
 const references=seo.referencesMarkup(content);
 home=home.replace(/<section class="experiences" id="esperienze"[^>]*>[\s\S]*?<\/section>/,()=>`<section class="experiences" id="esperienze"${references?'':' hidden'}><p class="eyebrow">Collaborazioni e attività</p><h2>Esperienze in fiera.</h2><div class="reference-list">${references}</div></section>`);
+// Public home only. Leave admin drafts and Supabase writes untouched.
+const pick=(item,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
+const cards=Object.values(creators).map(person=>({
+  ...pick(person,['slug','name','category','image','imagePositionX','imagePositionY','imageZoom','filters','meta']),
+  cardDescription:person.cardDescription||person.description,
+  activities:(person.activities||[]).map(a=>typeof a==='string'?a:a.title),
+  territories:Array.isArray(person.territories)?person.territories.map(({area,region})=>({area,region})):undefined
+}));
+const publicPanels=panels.map(panel=>pick(panel,['slug','title','eyebrow','description','image','participants']));
+const marker='<script src="data-backend.js';
+if(!home.includes(marker))throw new Error('Script dati mancante nella home');
+home=home.replace(marker,()=>`<script>
+window.C3_CREATORS=Object.fromEntries(${serial(cards)}.map(item=>[item.slug,item]));
+window.C3_PANELS=${serial(publicPanels)};
+window.C3_GEO=${serial(geo)};
+</script>${marker}`);
 await emit('index.html',home);
 await writeFile(path.join(output,'seo-state.json'),JSON.stringify(state,null,2));
 await writeFile(path.join(output,'seo-build.json'),JSON.stringify({generatedAt:now,creators:creatorRows.length,panels:panels.length,serviceDrafts:seo.services.length,indexedServices:0,pages:pages.length},null,2));
 await writeFile(path.join(output,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(page=>`  <url><loc>${e(page.url)}</loc><lastmod>${page.lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 console.log(`Pronte ${pages.length} pagine per la sitemap e ${seo.services.length} bozze servizi non indicizzabili. Output: ${output}`);
+
+if(process.env.INDEXNOW_ENABLED==='true'){
+  const {plan}=await import('./indexnow.mjs');
+  await plan(previous,state);
+}
