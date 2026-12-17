@@ -23,7 +23,7 @@ export async function plan(previous,current,env=process.env){
   if(delta.length)await appendFile(env.GITHUB_OUTPUT,'delta='+JSON.stringify(delta)+'\n');
 }
 
-export async function notify(env=process.env,request=fetch){
+export async function notify(env=process.env,request=fetch,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
   if(env.INDEXNOW_ENABLED!=='true'||env.GITHUB_REF!=='refs/heads/main')return 0;
   const key=env.INDEXNOW_KEY;
   if(!/^[a-zA-Z0-9-]{8,128}$/.test(key||''))throw Error('Chiave IndexNow non configurata');
@@ -40,14 +40,22 @@ export async function notify(env=process.env,request=fetch){
   }
   const keyLocation=origin+key+'.txt';
   if((await get(keyLocation)).trim()!==key)throw Error('Verifica chiave fallita');
-  const sitemap=await get(origin+'sitemap.xml');
+  // Only retry reads of stale public content. Never repeat the submission.
+  async function fresh(url,accept){
+    const delays=env.INDEXNOW_WAIT_FOR_CACHE==='true'?[0,10000,30000,60000]:[0];
+    for(const delay of delays){
+      if(delay)await wait(delay);
+      const content=await get(url);
+      if(accept(content))return content;
+    }
+    throw Error('Versione attesa non disponibile: '+url);
+  }
+  await fresh(origin+'sitemap.xml',s=>delta.every(([path])=>s.includes('<loc>'+urlFor(path)+'</loc>')));
   const urls=new Set();
   for(const [path,hash] of delta){
     const url=urlFor(path);
-    if(!sitemap.includes('<loc>'+url+'</loc>'))throw Error('Pagina fuori sitemap');
-    const html=await get(url);
-    if(createHash('sha256').update(html).digest('hex')!==hash ||
-       !html.includes('<link rel="canonical" href="'+url+'">') ||
+    const html=await fresh(url,s=>createHash('sha256').update(s).digest('hex')===hash);
+    if(!html.includes('<link rel="canonical" href="'+url+'">') ||
        /<meta\b[^>]*(noindex|content=["']none["'])/i.test(html))throw Error('Pagina diversa o non indicizzabile');
     urls.add(url);
   }

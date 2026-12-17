@@ -16,8 +16,13 @@ concurrency:
   group: github-pages
   cancel-in-progress: false
 
+env:
+  C3_INDEXNOW_MODE: ${{ vars.C3_INDEXNOW_MODE || 'notify' }}
+
 jobs:
   build:
+    outputs:
+      delta: ${{ steps.generate.outputs.delta }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -25,7 +30,16 @@ jobs:
         with:
           node-version: '24'
       - name: Prepara le pagine dai contenuti pubblici di Supabase
+        id: generate
+        env:
+          INDEXNOW_ENABLED: ${{ env.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
         run: node scripts/build-seo.mjs
+      - name: Controlla il file IndexNow per Events
+        if: github.ref == 'refs/heads/main' && (env.C3_INDEXNOW_MODE == 'verify' || env.C3_INDEXNOW_MODE == 'notify')
+        run: node scripts/indexnow-key.mjs verify
+      - name: IndexNow attivo senza URL da notificare
+        if: github.ref == 'refs/heads/main' && env.C3_INDEXNOW_MODE == 'notify' && steps.generate.outputs.delta == ''
+        run: echo "Nessun lotto disponibile per IndexNow."
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
@@ -40,3 +54,24 @@ jobs:
       - name: Pubblica
         id: deployment
         uses: actions/deploy-pages@v4
+
+  indexnow:
+    needs: [build, deploy]
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.delta != ''
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Verifica le pagine pubblicate e notifica IndexNow
+        env:
+          INDEXNOW_ENABLED: ${{ env.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
+          INDEXNOW_WAIT_FOR_CACHE: 'true'
+          INDEXNOW_DELTA: ${{ needs.build.outputs.delta }}
+        run: node scripts/indexnow-key.mjs notify
