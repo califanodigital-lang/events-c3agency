@@ -107,9 +107,9 @@ for(const definition of seo.services){
 let home=await readFile(path.join(root,'index.html'),'utf8');
 home=home.replace(/<nav class="service-shortcuts"[\s\S]*?<\/nav>/g,'');
 const shortcuts=published.map(item=>`<a href="/servizi/${item.slug}/">${e(item.label)} →</a>`).join('');
-const formatGrid='<div class="format-grid">';
-if(!home.includes(formatGrid))throw Error('Sezione format mancante');
-home=home.replace(formatGrid,()=>`<nav class="service-shortcuts" aria-label="Servizi per fiere e convention" style="margin-bottom:28px">${shortcuts}</nav>${formatGrid}`);
+const faqEnd=/(<section class="seo-faq" id="faq"[^>]*>[\s\S]*?<\/div>)(\s*<\/div>\s*<\/section>)/;
+if(!faqEnd.test(home))throw Error('Sezione FAQ mancante');
+home=home.replace(faqEnd,(_,before,after)=>before+`<nav class="service-shortcuts" aria-label="Servizi per fiere e convention" style="justify-content:center;text-align:center;margin-top:36px">${shortcuts}</nav>`+after);
 const roster=Object.values(creators).map(person=>{
   const position=`${Number(person.imagePositionX??50)}% ${Number(person.imagePositionY??30)}%`,customized=person.imagePositionX!=null||person.imagePositionY!=null||person.imageZoom!=null;
   return `<article class="creator" data-slug="${e(person.slug)}" data-tags="${e((person.filters||[]).join(' '))}"><div class="creator-photo"><img src="${e(person.image||'assets/c3-agency-logo.png')}" alt="${e(person.name)}" loading="lazy" decoding="async"${customized?` style="object-position:${position};transform-origin:${position};transform:scale(${(Number(person.imageZoom)||100)/100})"`:''}></div><div><span>${e(person.category)}</span><h3><a class="creator-profile-link" href="${seo.creatorUrl(person.slug)}">${e(person.name)}</a></h3><p>${e(person.cardDescription||person.description)}</p><small>${e(person.meta)}</small></div></article>`;
