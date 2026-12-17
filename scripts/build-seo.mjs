@@ -4,6 +4,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 
+import {publishedServices,guideMarkup} from './service-guides.mjs';
+
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const output=path.join(root,'_site');
 const origin='https://events.c3agency.it/';
@@ -83,16 +85,31 @@ for(const panel of panels){
   html=metadata(html,`${panel.title}: panel per fiere e convention | C3 Agency`,seo.metaDescription(panel.title,panel.description),url,entity,seo.publicImage(panel.image,'panel',panel.slug));
   await emit(`panel/${panel.slug}/index.html`,html);
 }
+const published=seo.services.filter(item=>publishedServices.has(item.slug));
 for(const definition of seo.services){
   const service=seo.resolveService(definition,content),url=`${origin}servizi/${service.slug}/`,entity={'@context':'https://schema.org','@type':'Service',name:service.title,description:service.lead,url,areaServed:{'@type':'Country',name:'Italia'},provider:{'@type':'Organization',name:'C3 Agency SRL',url:origin}};
   let template=creatorTemplate.replace('class="profile-page"','class="service-page"').replace('<main id="profile" class="profile-shell" aria-live="polite"></main>','<main id="service-content" class="service-shell"></main>').replace(/<script src="creator\.js[^>]*><\/script>/,'');
   let html=makePage(template,'service-content',seo.serviceMarkup(definition,content,creators),`data-seo-service="${service.slug}"`);
   html=metadata(html,`${service.title} | C3 Agency`,service.lead,url,entity);
-  html=html.replace(/<meta name="robots"[^>]*>/,'<meta name="robots" content="noindex,follow">');
-  await emit(`servizi/${service.slug}/index.html`,html,false);
+  const visible=publishedServices.has(service.slug);
+  if(visible){
+    const guide=guideMarkup(service.slug,creators,panels,e);
+    html=html.replace('seo-runtime.js?v=2','seo-runtime.js?v=3')
+      .replace('seo.css?v=2','seo.css?v=3')
+      .replace('<section class="service-roster">',match=>guide+match)
+      .replaceAll('href="servizi/','href="/servizi/');
+    if(!html.includes('seo-runtime.js?v=3')||!html.includes('class="service-guide"')||/<meta[^>]*noindex/i.test(html))throw Error('Servizio incompleto: '+service.slug);
+  }else{
+    html=html.replace(/<meta name="robots"[^>]*>/,'<meta name="robots" content="noindex,follow">');
+  }
+  await emit(`servizi/${service.slug}/index.html`,html,visible);
 }
 let home=await readFile(path.join(root,'index.html'),'utf8');
 home=home.replace(/<nav class="service-shortcuts"[\s\S]*?<\/nav>/g,'');
+const shortcuts=published.map(item=>`<a href="/servizi/${item.slug}/">${e(item.label)} →</a>`).join('');
+const formatGrid='<div class="format-grid">';
+if(!home.includes(formatGrid))throw Error('Sezione format mancante');
+home=home.replace(formatGrid,()=>`<nav class="service-shortcuts" aria-label="Servizi per fiere e convention" style="margin-bottom:28px">${shortcuts}</nav>${formatGrid}`);
 const roster=Object.values(creators).map(person=>{
   const position=`${Number(person.imagePositionX??50)}% ${Number(person.imagePositionY??30)}%`,customized=person.imagePositionX!=null||person.imagePositionY!=null||person.imageZoom!=null;
   return `<article class="creator" data-slug="${e(person.slug)}" data-tags="${e((person.filters||[]).join(' '))}"><div class="creator-photo"><img src="${e(person.image||'assets/c3-agency-logo.png')}" alt="${e(person.name)}" loading="lazy" decoding="async"${customized?` style="object-position:${position};transform-origin:${position};transform:scale(${(Number(person.imageZoom)||100)/100})"`:''}></div><div><span>${e(person.category)}</span><h3><a class="creator-profile-link" href="${seo.creatorUrl(person.slug)}">${e(person.name)}</a></h3><p>${e(person.cardDescription||person.description)}</p><small>${e(person.meta)}</small></div></article>`;
@@ -136,9 +153,9 @@ window.C3_GEO=${serial(geo)};
 </script>${marker}`);
 await emit('index.html',home);
 await writeFile(path.join(output,'seo-state.json'),JSON.stringify(state,null,2));
-await writeFile(path.join(output,'seo-build.json'),JSON.stringify({generatedAt:now,creators:creatorRows.length,panels:panels.length,serviceDrafts:seo.services.length,indexedServices:0,pages:pages.length},null,2));
+await writeFile(path.join(output,'seo-build.json'),JSON.stringify({generatedAt:now,creators:creatorRows.length,panels:panels.length,serviceDrafts:seo.services.length-published.length,indexedServices:published.length,pages:pages.length},null,2));
 await writeFile(path.join(output,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(page=>`  <url><loc>${e(page.url)}</loc><lastmod>${page.lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`);
-console.log(`Pronte ${pages.length} pagine per la sitemap e ${seo.services.length} bozze servizi non indicizzabili. Output: ${output}`);
+console.log(`Pronte ${pages.length} pagine per la sitemap di cui ${published.length} servizi. Output: ${output}`);
 
 if(process.env.INDEXNOW_ENABLED==='true'){
   const {plan}=await import('./indexnow.mjs');

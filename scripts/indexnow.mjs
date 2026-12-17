@@ -4,7 +4,10 @@ import {appendFile} from 'node:fs/promises';
 
 const host='events.c3agency.it';
 const origin='https://'+host+'/';
+import {publishedServices} from './service-guides.mjs';
+const approvedPaths=new Set([...publishedServices].map(slug=>'servizi/'+slug+'/index.html'));
 const validPath=/^(?:(?:creator|panel)\/[a-z0-9]+(?:-[a-z0-9]+)*\/)?index\.html$/;
+const allowed=path=>approvedPaths.has(path)||validPath.test(path);
 const digest=/^[a-f0-9]{64}$/;
 const urlFor=path=>origin+path.slice(0,-'index.html'.length);
 
@@ -12,7 +15,7 @@ export function changes(previous,current){
   // Missing history must never turn a temporary outage into a bulk submission.
   if(!digest.test(previous?.['index.html']?.hash))return [];
   return Object.entries(current).filter(([path,row])=>
-    validPath.test(path)&&digest.test(row.hash)&&previous[path]?.hash!==row.hash
+    allowed(path)&&digest.test(row.hash)&&previous[path]?.hash!==row.hash
   ).map(([path,row])=>[path,row.hash]);
 }
 
@@ -31,7 +34,7 @@ export async function notify(env=process.env,request=fetch,wait=ms=>new Promise(
   if(!Array.isArray(delta)||delta.length>100)throw Error('Lotto non valido');
   if(!delta.length)return 0;
   for(const [path,hash] of delta){
-    if(!validPath.test(path)||!digest.test(hash))throw Error('Percorso o hash non valido');
+    if(!allowed(path)||!digest.test(hash))throw Error('Percorso o hash non valido');
   }
   async function get(url){
     const res=await request(url,{redirect:'error',signal:AbortSignal.timeout(12000)});
