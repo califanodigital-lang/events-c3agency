@@ -31,12 +31,11 @@ jobs:
         env:
           INDEXNOW_ENABLED: ${{ vars.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
         run: node scripts/build-seo.mjs
-      - name: Prepara la verifica IndexNow per Events
+      - name: Controlla il file IndexNow per Events
         if: github.ref == 'refs/heads/main' && (vars.C3_INDEXNOW_MODE == 'verify' || vars.C3_INDEXNOW_MODE == 'notify')
         env:
           C3_INDEXNOW_MODE: ${{ vars.C3_INDEXNOW_MODE }}
-          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-        run: node scripts/indexnow-key.mjs
+        run: node scripts/indexnow-key.mjs verify
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
@@ -69,6 +68,6 @@ jobs:
       - name: Verifica le pagine pubblicate e notifica IndexNow
         env:
           INDEXNOW_ENABLED: ${{ vars.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
-          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+          C3_INDEXNOW_MODE: ${{ vars.C3_INDEXNOW_MODE }}
           INDEXNOW_DELTA: ${{ needs.build.outputs.delta }}
-        run: node scripts/indexnow.mjs
+        run: node scripts/indexnow-key.mjs notify
