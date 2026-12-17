@@ -74,3 +74,11 @@ test('Versione obsoleta persistente, nessuna notifica',async()=>{
   await assert.rejects(notify({...env,INDEXNOW_WAIT_FOR_CACHE:'true'},request,ms=>delays.push(ms)),/Versione attesa/);
   assert.deepEqual(delays,[10000,30000,60000]);
 });
+
+test('Servizi pubblicati soltanto, nessuna bozza o variante',()=>{
+  const old={'index.html':{hash}};
+  const pages=['creator-ospiti-fiere-convention','presentatori-giurie-contest-cosplay','panel-workshop-spettacoli-fiere'].map(s=>'servizi/'+s+'/index.html');
+  const current={...old,...Object.fromEntries([...pages,'servizi/bozza/index.html',pages[0]+'?preview'].map(p=>[p,{hash}]))};
+  assert.deepEqual(changes(old,current),pages.map(p=>[p,hash]));
+  assert.deepEqual(changes(current,current),[]);
+});
