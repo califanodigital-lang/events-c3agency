@@ -44,3 +44,33 @@ for(const issue of ['key','sitemap','stale','noindex','ok']){
     assert.equal(sent,issue==='ok'?1:0);
   });
 }
+
+test('Attende sitemap e HTML aggiornati senza duplicare il POST',async()=>{
+  let posts=0, maps=0, pages=0;
+  const delays=[];
+  const request=async(u,opt)=>{
+    if(opt.method==='POST'){
+      assert.equal(u,'https://api.indexnow.org/indexnow');
+      posts++;
+      return new Response('',{status:200});
+    }
+    if(u===origin+env.INDEXNOW_KEY+'.txt')return new Response(env.INDEXNOW_KEY);
+    if(u===origin+'sitemap.xml')return new Response(maps++?'<loc>'+url+'</loc>':'');
+    assert.equal(u,url);
+    return new Response(pages++?html:'old');
+  };
+  assert.equal(await notify({...env,INDEXNOW_WAIT_FOR_CACHE:'true'},request,ms=>delays.push(ms)),1);
+  assert.deepEqual(delays,[10000,10000]);
+  assert.equal(posts,1);
+});
+test('Versione obsoleta persistente, nessuna notifica',async()=>{
+  const delays=[];
+  const request=async(u,opt)=>{
+    assert.notEqual(opt.method,'POST');
+    if(u===origin+env.INDEXNOW_KEY+'.txt')return new Response(env.INDEXNOW_KEY);
+    if(u===origin+'sitemap.xml')return new Response('<loc>'+url+'</loc>');
+    return new Response('old');
+  };
+  await assert.rejects(notify({...env,INDEXNOW_WAIT_FOR_CACHE:'true'},request,ms=>delays.push(ms)),/Versione attesa/);
+  assert.deepEqual(delays,[10000,30000,60000]);
+});

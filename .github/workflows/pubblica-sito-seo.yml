@@ -16,6 +16,9 @@ concurrency:
   group: github-pages
   cancel-in-progress: false
 
+env:
+  C3_INDEXNOW_MODE: ${{ vars.C3_INDEXNOW_MODE || 'notify' }}
+
 jobs:
   build:
     outputs:
@@ -29,13 +32,14 @@ jobs:
       - name: Prepara le pagine dai contenuti pubblici di Supabase
         id: generate
         env:
-          INDEXNOW_ENABLED: ${{ vars.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
+          INDEXNOW_ENABLED: ${{ env.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
         run: node scripts/build-seo.mjs
       - name: Controlla il file IndexNow per Events
-        if: github.ref == 'refs/heads/main' && (vars.C3_INDEXNOW_MODE == 'verify' || vars.C3_INDEXNOW_MODE == 'notify')
-        env:
-          C3_INDEXNOW_MODE: ${{ vars.C3_INDEXNOW_MODE }}
+        if: github.ref == 'refs/heads/main' && (env.C3_INDEXNOW_MODE == 'verify' || env.C3_INDEXNOW_MODE == 'notify')
         run: node scripts/indexnow-key.mjs verify
+      - name: IndexNow attivo senza URL da notificare
+        if: github.ref == 'refs/heads/main' && env.C3_INDEXNOW_MODE == 'notify' && steps.generate.outputs.delta == ''
+        run: echo "Nessun lotto disponibile per IndexNow."
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
@@ -53,7 +57,7 @@ jobs:
 
   indexnow:
     needs: [build, deploy]
-    if: github.ref == 'refs/heads/main' && vars.C3_INDEXNOW_MODE == 'notify' && needs.build.outputs.delta != ''
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.delta != ''
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -67,7 +71,7 @@ jobs:
           node-version: '24'
       - name: Verifica le pagine pubblicate e notifica IndexNow
         env:
-          INDEXNOW_ENABLED: ${{ vars.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
-          C3_INDEXNOW_MODE: ${{ vars.C3_INDEXNOW_MODE }}
+          INDEXNOW_ENABLED: ${{ env.C3_INDEXNOW_MODE == 'notify' && github.ref == 'refs/heads/main' }}
+          INDEXNOW_WAIT_FOR_CACHE: 'true'
           INDEXNOW_DELTA: ${{ needs.build.outputs.delta }}
         run: node scripts/indexnow-key.mjs notify
